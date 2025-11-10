@@ -3,29 +3,34 @@ import './App.css'
 import type { MqttClient } from 'mqtt'
 import { createMqttConnection } from './services/mqtt'
 
-type WeatherMsg = { value: number, time: number }
+type WeatherMsg = { value: number, time: number, topic?: string, id?: number }
 
 
-function App() {
-
+function useWeatherMqtt<T>(url: string, topic: string) {
   const client = useRef<MqttClient>(null)
   const clientInitiated = useRef(false)
 
-  const [messages, setMessages] = useState<WeatherMsg[]>([])
-
+  const [messages, setMessages] = useState<T[]>([])
 
   useEffect(() => {
     if (!clientInitiated.current && !client.current) {
 
       clientInitiated.current = true
 
-      createMqttConnection("wss://tie.digitraffic.fi:443/mqtt", "weather-v2/#", (msg) => {
+      createMqttConnection(url, topic, (msg) => {
 
         const [data, topic] = msg
 
         if (topic.endsWith("/1") && topic.startsWith("weather-v2/")) {
-          console.log(data, topic)
-          setMessages((currentMessages) => [...currentMessages, data])
+
+          const dataWithTopic = {
+            ...data,
+            topic,
+            id: Number(topic.split("/").at(1))
+          }
+
+          /*   console.log(data, topic) */
+          setMessages((currentMessages) => [...currentMessages, dataWithTopic])
         }
 
       }).then((connectedClient) => {
@@ -38,9 +43,27 @@ function App() {
 
   }, [])
 
-  return <>
+  return [messages]
 
-    {messages.map((msg, i) => <p key={i + "_temp"}> {msg.value}C </p>)}
+}
+
+
+function App() {
+
+  const [messages] = useWeatherMqtt<WeatherMsg>("wss://tie.digitraffic.fi:443/mqtt", "weather-v2/#")
+
+
+  return <>
+    <ol>
+
+      {messages.map((msg, i) => {
+
+        return <li key={i + "_temp"}>
+          Id: {msg.id}, Air temperature: {msg.value}°C, measured at: {new Date(msg.time * 1000).toLocaleString("fi")}
+        </li>
+
+      })}
+    </ol>
 
   </>
 }
