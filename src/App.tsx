@@ -5,6 +5,21 @@ import { createMqttConnection } from './services/mqtt'
 
 type WeatherMsg = { value: number, time: number, topic?: string, id?: number }
 
+type UseSetTimeoutCallback = () => void
+
+function useSetTimeout(callback: UseSetTimeoutCallback, milliseconds: number) {
+
+  useEffect(() => {
+
+    const intervalId = setInterval(callback, milliseconds)
+
+    return () => {
+      clearInterval(intervalId)
+    }
+
+  }, [])
+
+}
 
 function useWeatherMqtt<T>(url: string, topic: string) {
   const client = useRef<MqttClient>(null)
@@ -16,38 +31,21 @@ function useWeatherMqtt<T>(url: string, topic: string) {
 
   const tempStore = useRef<T[]>([])
 
-/*
-setInterval - return value:
-A positive integer (typically within the range of 1 to 2,147,483,647) that uniquely identifies the interval timer created by the call.
-This identifier, often referred to as an "interval ID", can be passed to clearInterval() to stop the repeated execution of the specified function.
-*/
+  /*
+  setInterval - return value:
+  A positive integer (typically within the range of 1 to 2,147,483,647) that uniquely identifies the interval timer created by the call.
+  This identifier, often referred to as an "interval ID", can be passed to clearInterval() to stop the repeated execution of the specified function.
+  */
 
-useEffect(() => {
-  
-  const intervalId = setInterval(()=> {
-
-    console.log("Interval updated")
+  useSetTimeout(() => {
     const newMessages = structuredClone(tempStore.current)
-    console.log("new messages before cleanup", newMessages)
-    
-    setMessages((currentMessages)=> {
-      
-      tempStore.current = [] as T[]  
-      console.log("new messages after, should have data", newMessages, tempStore.current)
-      
+
+    setMessages((currentMessages) => {
+      tempStore.current = [] as T[]
       return [...currentMessages, ...newMessages]
-      
     })
-    
-    console.log("Messages that should render: ", messages)
-    
-    }, 1000)
 
-    return ()=> {
-      clearInterval(intervalId)
-    }
-
-  }, [])
+  }, 1000)
 
   useEffect(() => {
     if (!clientInitiated.current && !client.current) {
@@ -74,19 +72,19 @@ useEffect(() => {
       })
     }
 
-    return ()=> {
+    return () => {
 
       client.current?.unsubscribeAsync(topic)
-      .then(()=>{
-        console.log("Unsubscribed topic: ", topic)
-      })
-      .catch(()=>{
-        console.log("Error unsubscribing topic: ", topic)
-      })
-      .finally(()=>{
-        client.current?.removeAllListeners()
-        console.log("Removed all listeners of MQTT-client")
-      })
+        .then(() => {
+          console.log("Unsubscribed topic: ", topic)
+        })
+        .catch(() => {
+          console.log("Error unsubscribing topic: ", topic)
+        })
+        .finally(() => {
+          client.current?.removeAllListeners()
+          console.log("Removed all listeners of MQTT-client")
+        })
 
     }
 
@@ -101,7 +99,6 @@ useEffect(() => {
 function App() {
 
   const [messages] = useWeatherMqtt<WeatherMsg>("wss://tie.digitraffic.fi:443/mqtt", "weather-v2/#")
-
 
   return <>
     <ol>
