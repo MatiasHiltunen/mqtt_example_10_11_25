@@ -14,6 +14,41 @@ function useWeatherMqtt<T>(url: string, topic: string) {
   // MQTT-brokerilta, jos viestit "varastoidaan" useState-hookilla esiteltyyn muuttujaan
   const [messages, setMessages] = useState<T[]>([])
 
+  const tempStore = useRef<T[]>([])
+
+/*
+setInterval - return value:
+A positive integer (typically within the range of 1 to 2,147,483,647) that uniquely identifies the interval timer created by the call.
+This identifier, often referred to as an "interval ID", can be passed to clearInterval() to stop the repeated execution of the specified function.
+*/
+
+useEffect(() => {
+  
+  const intervalId = setInterval(()=> {
+
+    console.log("Interval updated")
+    const newMessages = structuredClone(tempStore.current)
+    console.log("new messages before cleanup", newMessages)
+    
+    setMessages((currentMessages)=> {
+      
+      tempStore.current = [] as T[]  
+      console.log("new messages after, should have data", newMessages, tempStore.current)
+      
+      return [...currentMessages, ...newMessages]
+      
+    })
+    
+    console.log("Messages that should render: ", messages)
+    
+    }, 1000)
+
+    return ()=> {
+      clearInterval(intervalId)
+    }
+
+  }, [])
+
   useEffect(() => {
     if (!clientInitiated.current && !client.current) {
 
@@ -28,8 +63,10 @@ function useWeatherMqtt<T>(url: string, topic: string) {
             topic,
             id: Number(topic.split("/").at(1))
           }
+          tempStore.current.push(dataWithTopic)
+          console.log(tempStore.current)
           /*   console.log(data, topic) */
-          setMessages((currentMessages) => [...currentMessages, dataWithTopic])
+          /* setMessages((currentMessages) => [...currentMessages, dataWithTopic]) */
         }
       }).then((connectedClient) => {
         console.log("Connected Client", connectedClient)
@@ -38,6 +75,7 @@ function useWeatherMqtt<T>(url: string, topic: string) {
     }
 
     return ()=> {
+
       client.current?.unsubscribeAsync(topic)
       .then(()=>{
         console.log("Unsubscribed topic: ", topic)
@@ -49,7 +87,9 @@ function useWeatherMqtt<T>(url: string, topic: string) {
         client.current?.removeAllListeners()
         console.log("Removed all listeners of MQTT-client")
       })
+
     }
+
 
   }, [])
 
