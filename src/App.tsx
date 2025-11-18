@@ -10,17 +10,17 @@ function useWeatherMqtt<T>(url: string, topic: string) {
   const client = useRef<MqttClient>(null)
   const clientInitiated = useRef(false)
 
+  // Hookia käyttävän komponentin tila päivittyy joka kerta, kun uusi viesti tulee 
+  // MQTT-brokerilta, jos viestit "varastoidaan" useState-hookilla esiteltyyn muuttujaan
   const [messages, setMessages] = useState<T[]>([])
 
   useEffect(() => {
     if (!clientInitiated.current && !client.current) {
 
       clientInitiated.current = true
-
       createMqttConnection(url, topic, (msg) => {
 
         const [data, topic] = msg
-
         if (topic.endsWith("/1") && topic.startsWith("weather-v2/")) {
 
           const dataWithTopic = {
@@ -28,17 +28,27 @@ function useWeatherMqtt<T>(url: string, topic: string) {
             topic,
             id: Number(topic.split("/").at(1))
           }
-
           /*   console.log(data, topic) */
           setMessages((currentMessages) => [...currentMessages, dataWithTopic])
         }
-
       }).then((connectedClient) => {
-
+        console.log("Connected Client", connectedClient)
         client.current = connectedClient
-
       })
+    }
 
+    return ()=> {
+      client.current?.unsubscribeAsync(topic)
+      .then(()=>{
+        console.log("Unsubscribed topic: ", topic)
+      })
+      .catch(()=>{
+        console.log("Error unsubscribing topic: ", topic)
+      })
+      .finally(()=>{
+        client.current?.removeAllListeners()
+        console.log("Removed all listeners of MQTT-client")
+      })
     }
 
   }, [])
