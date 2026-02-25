@@ -2,24 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import type { MqttClient } from 'mqtt'
 import { createMqttConnection } from './services/mqtt'
+import { useSetTimeout } from './hooks/timeout'
 
 type WeatherMsg = { value: number, time: number, topic?: string, id?: number }
-
-type UseSetTimeoutCallback = () => void
-
-function useSetTimeout(callback: UseSetTimeoutCallback, milliseconds: number) {
-
-  useEffect(() => {
-
-    const intervalId = setInterval(callback, milliseconds)
-
-    return () => {
-      clearInterval(intervalId)
-    }
-
-  }, [])
-
-}
 
 function useWeatherMqtt<T>(url: string, topic: string) {
   const client = useRef<MqttClient>(null)
@@ -30,12 +15,6 @@ function useWeatherMqtt<T>(url: string, topic: string) {
   const [messages, setMessages] = useState<T[]>([])
 
   const tempStore = useRef<T[]>([])
-
-  /*
-  setInterval - return value:
-  A positive integer (typically within the range of 1 to 2,147,483,647) that uniquely identifies the interval timer created by the call.
-  This identifier, often referred to as an "interval ID", can be passed to clearInterval() to stop the repeated execution of the specified function.
-  */
 
   useSetTimeout(() => {
     const newMessages = structuredClone(tempStore.current)
